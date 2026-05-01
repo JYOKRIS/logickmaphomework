@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>kmap</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --cell-bg: #ffffff;
+            --cell-active: #dbeafe;
+            --text: #1e293b;
+        }
+        body { font-family: sans-serif; background: #f8fafc; color: var(--text); display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); max-width: 600px; width: 100%; }
+        h1 { text-align: center; color: var(--primary); }
+        
+        .controls { margin-bottom: 1.5rem; display: flex; gap: 10px; justify-content: center; }
+        select, button { padding: 8px 16px; border-radius: 6px; border: 1px solid #cbd5e1; cursor: pointer; }
+        button { background: var(--primary); color: white; border: none; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+
+        /* K-Map Table Styles */
+        table { border-collapse: collapse; margin: 20px auto; position: relative; }
+        td, th { width: 60px; height: 60px; border: 1px solid #94a3b8; text-align: center; position: relative; }
+        th { background: #f1f5f9; font-weight: normal; font-size: 0.85rem; }
+        .cell { cursor: pointer; font-size: 1.2rem; font-weight: bold; transition: all 0.2s; }
+        .cell:hover { background: var(--cell-active); }
+        .cell.active { background: #bfdbfe; color: var(--primary); }
+
+        /* Labels for variables */
+        .var-label { font-style: italic; font-weight: bold; color: #64748b; }
+        
+        .result-area { margin-top: 20px; padding: 15px; background: #f1f5f9; border-radius: 8px; min-height: 50px; }
+        .explanation { font-size: 0.9rem; color: #475569; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>K-Map</h1>
+    
+    <div class="controls">
+        <label>變數數量:</label>
+        <select id="varCount" onchange="initKMap()">
+            <option value="2">2 (A, B)</option>
+            <option value="3">3 (A, BC)</option>
+            <option value="4" selected>4 (AB, CD)</option>
+        </select>
+        <button onclick="simplify()">執行化簡</button>
+        <button onclick="initKMap()" style="background:#64748b">重置</button>
+    </div>
+
+    <div id="kmap-wrapper">
+        </div>
+
+    <div class="result-area">
+        <strong>(SOP): </strong>
+        <span id="sop-result">輸入</span>
+        <div id="step-explanation" class="explanation"></div>
+    </div>
+</div>
+
+<script>
+    const grayCode = ["00", "01", "11", "10"];
+    let currentState = {};
+
+    function initKMap() {
+        const varCount = parseInt(document.getElementById('varCount').value);
+        const wrapper = document.getElementById('kmap-wrapper');
+        currentState = {};
+        
+        let html = `<table>`;
+        const rows = varCount > 2 ? 4 : 2;
+        const cols = varCount === 4 ? 4 : 2;
+        
+        // 變數標籤
+        const rowVars = varCount > 2 ? "AB" : "A";
+        const colVars = varCount === 4 ? "CD" : (varCount === 3 ? "BC" : "B");
+
+        // 表頭
+        html += `<tr><th>${rowVars}\\${colVars}</th>`;
+        for(let j=0; j<cols; j++) html += `<th>${cols === 4 ? grayCode[j] : j}</th>`;
+        html += `</tr>`;
+
+        // 內容
+        for(let i=0; i<rows; i++) {
+            const rowLabel = rows === 4 ? grayCode[i] : i;
+            html += `<tr><th>${rowLabel}</th>`;
+            for(let j=0; j<cols; j++) {
+                const cellId = `cell-${i}-${j}`;
+                currentState[cellId] = 0;
+                html += `<td id="${cellId}" class="cell" onclick="toggleCell('${cellId}')">0</td>`;
+            }
+            html += `</tr>`;
+        }
+        html += `</table>`;
+        wrapper.innerHTML = html;
+        document.getElementById('sop-result').innerText = "等待輸入...";
+        document.getElementById('step-explanation').innerText = "";
+    }
+
+    function toggleCell(id) {
+        const el = document.getElementById(id);
+        currentState[id] = currentState[id] === 0 ? 1 : 0;
+        el.innerText = currentState[id];
+        el.classList.toggle('active', currentState[id] === 1);
+    }
+
+    function simplify() {
+        const varCount = parseInt(document.getElementById('varCount').value);
+        const rows = varCount > 2 ? 4 : 2;
+        const cols = varCount === 4 ? 4 : 2;
+        let terms = [];
+
+        for(let i=0; i<rows; i++) {
+            for(let j=0; j<cols; j++) {
+                if(currentState[`cell-${i}-${j}`] === 1) {
+                    terms.push(getTermString(i, j, varCount));
+                }
+            }
+        }
+
+        if(terms.length === 0) {
+            document.getElementById('sop-result').innerText = "0";
+        } else if(terms.length === (rows * cols)) {
+            document.getElementById('sop-result').innerText = "1";
+        } else {
+            document.getElementById('sop-result').innerText = terms.join(" + ");
+        }
+    }
+
+    function getTermString(row, col, vars) {
+        const rVal = (vars > 2) ? grayCode[row] : row.toString();
+        const cVal = (vars === 4) ? grayCode[col] : (vars === 3 ? grayCode[col] : col.toString());
+        
+        const fullBin = rVal + cVal;
+        const varNames = ["A", "B", "C", "D"];
+        let res = "";
+        for(let i=0; i<vars; i++) {
+            res += fullBin[i] === '1' ? varNames[i] : varNames[i] + "'";
+        }
+        return res;
+    }
+
+    initKMap();
+</script>
+
+</body>
+</html>
